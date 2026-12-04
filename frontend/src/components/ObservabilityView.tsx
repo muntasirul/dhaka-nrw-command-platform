@@ -8,7 +8,6 @@ import {
   Gauge,
   Languages,
   Send,
-  Server,
   Terminal,
   Upload,
   XCircle,
@@ -30,7 +29,6 @@ interface Props {
   summary: any;
   logs: any[];
   quarantine: QuarantineRow[];
-  loadTest: any;
   validation: any;
   readOnly: boolean;
   onUploadCsv: (file: File) => Promise<void>;
@@ -48,7 +46,6 @@ export const ObservabilityView: React.FC<Props> = ({
   summary,
   logs,
   quarantine,
-  loadTest,
   validation,
   readOnly,
   onUploadCsv,
@@ -514,64 +511,7 @@ export const ObservabilityView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Row 3: Automated Load-Test Benchmark Table */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-            <Server className="h-4 w-4 text-emerald-600" />
-            Automated Load-Test Benchmark (`scripts/load_test.py`)
-          </h3>
-          {loadTest?.available && (
-            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700">
-              {loadTest.target_environment ?? loadTest.base_url}
-            </span>
-          )}
-        </div>
-        {!loadTest?.available ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-500">
-            Run <code>scripts/load_test.py</code> to populate benchmark metrics.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-xs tabular-nums">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">Endpoint</th>
-                  <th className="px-3 py-2 text-right">Concurrency</th>
-                  <th className="px-3 py-2 text-right">Requests</th>
-                  <th className="px-3 py-2 text-right">RPS</th>
-                  <th className="px-3 py-2 text-right">P50 (ms)</th>
-                  <th className="px-3 py-2 text-right">P95 (ms)</th>
-                  <th className="px-3 py-2 text-right">P99 (ms)</th>
-                  <th className="px-3 py-2 text-right">Error Rate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-800">
-                {(loadTest.benchmarks ?? []).map((b: any, i: number) => (
-                  <tr key={i} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-semibold text-sky-700">
-                      {b.endpoint}
-                    </td>
-                    <td className="px-3 py-2 text-right">{b.concurrency}</td>
-                    <td className="px-3 py-2 text-right">{b.total_requests}</td>
-                    <td className="px-3 py-2 text-right font-bold text-emerald-700">
-                      {b.rps}
-                    </td>
-                    <td className="px-3 py-2 text-right">{b.p50_ms}</td>
-                    <td className="px-3 py-2 text-right">{b.p95_ms}</td>
-                    <td className="px-3 py-2 text-right">{b.p99_ms}</td>
-                    <td className="px-3 py-2 text-right font-semibold text-emerald-700">
-                      {(Number(b.error_rate) * 100).toFixed(2)}%
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Row 4: Quarantine Log + Live PII-Redacted JSON Log Stream */}
+      {/* Row 3: Quarantine Log + Live PII-Redacted JSON Log Stream */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">

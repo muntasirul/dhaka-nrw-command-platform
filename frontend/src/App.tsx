@@ -42,9 +42,9 @@ const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
       "Shift-constrained crew assignment, full lifecycle tracking & JSON/CSV audit exports",
   },
   observability: {
-    title: "Live Observability, Quarantine & Load-Test",
+    title: "Live Observability, Validation & Quarantine",
     subtitle:
-      "Component /health, Prometheus /metrics, PII-redacted logs & 3,600-request benchmark",
+      "Component /health, Prometheus /metrics, Offline Validation & 5-Fold CV, Bilingual NLP Tester & PII-redacted logs",
   },
 };
 
@@ -104,7 +104,6 @@ export default function App() {
   const [obsSummary, setObsSummary] = useState<any>(null);
   const [obsLogs, setObsLogs] = useState<any[]>([]);
   const [quarantine, setQuarantine] = useState<QuarantineRow[]>([]);
-  const [loadTest, setLoadTest] = useState<any>(null);
   const [validation, setValidation] = useState<any>(null);
 
   const [selectedDmaId, setSelectedDmaId] = useState<string>("DMA-GUL-014");
@@ -134,7 +133,6 @@ export default function App() {
         sumRes,
         logRes,
         qRes,
-        ltRes,
         valRes,
         repRes,
         lmRes,
@@ -152,7 +150,6 @@ export default function App() {
         api.getObsSummary(),
         api.getObsLogs(80),
         api.getQuarantine(),
-        api.getLoadTestLatest(),
         api.getValidationLatest(),
         api.getRecentReports(60),
         api.getLandmarks(),
@@ -174,7 +171,6 @@ export default function App() {
       setObsSummary(sumRes);
       setObsLogs(logRes.logs);
       if (!qRes.degraded_read_only) setQuarantine(qRes.items);
-      setLoadTest(ltRes);
       setValidation(valRes);
       if (!repRes.degraded_read_only) setRecentReports(repRes.reports);
     } catch (err: any) {
@@ -669,7 +665,6 @@ export default function App() {
                   summary={obsSummary}
                   logs={obsLogs}
                   quarantine={quarantine}
-                  loadTest={loadTest}
                   validation={validation}
                   readOnly={readOnly}
                   onUploadCsv={handleUploadCsv}
