@@ -44,7 +44,7 @@ const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
   observability: {
     title: "Live Observability, Validation & Quarantine",
     subtitle:
-      "Component /health, Prometheus /metrics, Offline Validation & 5-Fold CV, Bilingual NLP Tester & PII-redacted logs",
+      "Component /health, Prometheus /metrics, Offline Validation & 5-Fold CV, Bilingual NLP Tester & Ingest Quarantine",
   },
 };
 
@@ -102,7 +102,6 @@ export default function App() {
   const [chaos, setChaos] = useState<ChaosState | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [obsSummary, setObsSummary] = useState<any>(null);
-  const [obsLogs, setObsLogs] = useState<any[]>([]);
   const [quarantine, setQuarantine] = useState<QuarantineRow[]>([]);
   const [validation, setValidation] = useState<any>(null);
 
@@ -131,7 +130,6 @@ export default function App() {
         chRes,
         hRes,
         sumRes,
-        logRes,
         qRes,
         valRes,
         repRes,
@@ -148,7 +146,6 @@ export default function App() {
         api.getChaos(),
         api.getHealth(),
         api.getObsSummary(),
-        api.getObsLogs(80),
         api.getQuarantine(),
         api.getValidationLatest(),
         api.getRecentReports(60),
@@ -169,7 +166,6 @@ export default function App() {
       setChaos(chRes);
       setHealth(hRes);
       setObsSummary(sumRes);
-      setObsLogs(logRes.logs);
       if (!qRes.degraded_read_only) setQuarantine(qRes.items);
       setValidation(valRes);
       if (!repRes.degraded_read_only) setRecentReports(repRes.reports);
@@ -663,7 +659,6 @@ export default function App() {
                 <ObservabilityView
                   health={health}
                   summary={obsSummary}
-                  logs={obsLogs}
                   quarantine={quarantine}
                   validation={validation}
                   readOnly={readOnly}

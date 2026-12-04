@@ -8,7 +8,6 @@ import {
   Gauge,
   Languages,
   Send,
-  Terminal,
   Upload,
   XCircle,
 } from "lucide-react";
@@ -27,7 +26,6 @@ import type { HealthResponse, QuarantineRow } from "../types";
 interface Props {
   health: HealthResponse | null;
   summary: any;
-  logs: any[];
   quarantine: QuarantineRow[];
   validation: any;
   readOnly: boolean;
@@ -44,7 +42,6 @@ const NLP_PRESETS = [
 export const ObservabilityView: React.FC<Props> = ({
   health,
   summary,
-  logs,
   quarantine,
   validation,
   readOnly,
@@ -511,9 +508,8 @@ export const ObservabilityView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Row 3: Quarantine Log + Live PII-Redacted JSON Log Stream */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-6">
+      {/* Row 3: Rejected Ingest Quarantine */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
             <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
               <FileWarning className="h-4 w-4 text-rose-600" />
@@ -594,45 +590,6 @@ export const ObservabilityView: React.FC<Props> = ({
               </table>
             )}
           </div>
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:col-span-6">
-          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-              <Terminal className="h-4 w-4 text-sky-600" />
-              Live PII-Redacted Structured JSON Logs ({logs.length})
-            </h3>
-            <span className="font-mono text-[10px] text-slate-500">
-              Phones, emails &amp; names masked
-            </span>
-          </div>
-          <div className="max-h-80 space-y-1.5 overflow-y-auto bg-slate-50 p-3 font-mono text-[10px] leading-relaxed">
-            {logs.map((entry, idx) => {
-              const lvl = String(entry.level ?? "INFO").toUpperCase();
-              const lvlBadge =
-                lvl === "ERROR"
-                  ? "bg-rose-100 text-rose-800"
-                  : lvl === "WARNING"
-                  ? "bg-amber-100 text-amber-800"
-                  : "bg-sky-100 text-sky-800";
-              return (
-                <div
-                  key={idx}
-                  className="flex items-start gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-slate-700"
-                >
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${lvlBadge}`}
-                  >
-                    {lvl}
-                  </span>
-                  <span className="break-all text-slate-700">
-                    {JSON.stringify(entry)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </div>
   );
