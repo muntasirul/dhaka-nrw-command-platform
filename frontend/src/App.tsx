@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Clock, Shield, User } from "lucide-react";
-import { api, formatUtcAndLocal } from "./api";
+import { api, formatUtcAndLocal, isStaticDemoMode } from "./api";
 import { CasesView } from "./components/CasesView";
 import { CommandView } from "./components/CommandView";
 import { DmaMap } from "./components/DmaMap";
@@ -191,6 +191,7 @@ export default function App() {
 
   useEffect(() => {
     refreshAll();
+    if (isStaticDemoMode()) return;
     const timer = window.setInterval(refreshAll, 5000);
     return () => window.clearInterval(timer);
   }, [refreshAll]);
@@ -523,6 +524,14 @@ export default function App() {
                   </>
                 )}
               </button>
+              {isStaticDemoMode() && (
+                <span
+                  title="Running on GitHub Pages with real exported backend snapshots & in-browser interactive demo state"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-800"
+                >
+                  Interactive Demo
+                </span>
+              )}
               <LiveClockPill />
               <span
                 title="Dataset simulated operational clock (as_of) used for SLA, shift windows & Scenario C lag"

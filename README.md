@@ -1,4 +1,6 @@
-# Water Loss & Leak Prioritization Command Platform
+# Dhaka NRW Command Platform — Water Loss & Leak Prioritization
+
+**Live Interactive Frontend Demo (GitHub Pages):** [https://muntasirul.github.io/dhaka-nrw-command-platform/](https://muntasirul.github.io/dhaka-nrw-command-platform/)
 
 **NSUCEC NeuraHack 2026 Final Round** · Team: **NewFaces in AI-era** · **CPU-Only** · **1-Command Deploy**
 

@@ -1,3 +1,4 @@
+import { staticDemo } from "./staticDemo";
 import type {
   AuditEntry,
   CaseRecord,
@@ -14,6 +15,15 @@ import type {
   ScenarioState,
   UserReportSubmissionResponse,
 } from "./types";
+
+const FORCE_STATIC =
+  import.meta.env.VITE_STATIC_DEMO === "true" ||
+  (typeof window !== "undefined" &&
+    window.location.hostname.endsWith(".github.io"));
+
+export function isStaticDemoMode(): boolean {
+  return FORCE_STATIC;
+}
 
 async function req<T>(
   path: string,
@@ -43,7 +53,7 @@ async function req<T>(
   return res.json() as Promise<T>;
 }
 
-export const api = {
+const liveApi = {
   getPriorities: () => req<PrioritiesResponse>("/api/v1/priorities"),
   getPriorityDetail: (dmaId: string) =>
     req<PriorityDetailResponse>(`/api/v1/priorities/${encodeURIComponent(dmaId)}`),
@@ -188,6 +198,8 @@ export const api = {
     return req<any>("/api/v1/ingest/file", { method: "POST", body: fd });
   },
 };
+
+export const api: typeof liveApi = FORCE_STATIC ? staticDemo : liveApi;
 
 export function formatUtcAndLocal(ts: string | null | undefined): string {
   if (!ts) return "—";

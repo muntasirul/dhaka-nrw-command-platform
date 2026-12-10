@@ -10,7 +10,7 @@ import {
   Send,
   ShieldAlert,
 } from "lucide-react";
-import { formatUtcAndLocal } from "../api";
+import { formatUtcAndLocal, isStaticDemoMode } from "../api";
 import type {
   AuditEntry,
   CaseRecord,
@@ -522,22 +522,80 @@ export const CasesView: React.FC<Props> = ({
               Immutable Audit Log ({audit.length})
             </div>
             <div className="flex items-center gap-1.5">
-              <a
-                href="/api/v1/audit/export?format=json"
-                download="audit_log.json"
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Download className="h-3 w-3" />
-                JSON
-              </a>
-              <a
-                href="/api/v1/audit/export?format=csv"
-                download="audit_log.csv"
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Download className="h-3 w-3" />
-                CSV
-              </a>
+              {isStaticDemoMode() ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(audit, null, 2)], {
+                        type: "application/json",
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "audit_log.json";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3 w-3" />
+                    JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const header = "id,ts,sim_ts,actor,entity_type,entity_id,action,note";
+                      const rows = audit.map((e) =>
+                        [
+                          e.id,
+                          e.ts,
+                          e.sim_ts ?? "",
+                          e.actor,
+                          e.entity_type,
+                          e.entity_id,
+                          e.action,
+                          (e.note ?? "").replace(/"/g, '""'),
+                        ]
+                          .map((v) => `"${v}"`)
+                          .join(",")
+                      );
+                      const blob = new Blob([[header, ...rows].join("\n")], {
+                        type: "text/csv",
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "audit_log.csv";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3 w-3" />
+                    CSV
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a
+                    href="/api/v1/audit/export?format=json"
+                    download="audit_log.json"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3 w-3" />
+                    JSON
+                  </a>
+                  <a
+                    href="/api/v1/audit/export?format=csv"
+                    download="audit_log.csv"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-3 w-3" />
+                    CSV
+                  </a>
+                </>
+              )}
             </div>
           </div>
 
