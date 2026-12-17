@@ -5,17 +5,13 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Crosshair,
   Droplets,
-  Languages,
   Map as MapIcon,
   MapPin,
   MessageSquarePlus,
   Send,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
-import { api, formatUtcAndLocal } from "../api";
 import type {
   CriticalSite,
   LandmarkRecord,
@@ -111,19 +107,27 @@ function buildDynamicComplaint(
   }
 }
 
+const INTENT_LABEL: Record<string, string> = {
+  leak_burst: "Pipe Leak",
+  no_water: "No Water",
+  low_pressure: "Low Pressure",
+  waterlogging: "Waterlogging",
+  general: "General",
+};
+
 const INTENT_BADGE: Record<string, string> = {
   leak_burst: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
   no_water: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-  low_pressure: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+  low_pressure: "bg-yellow-50 text-yellow-900 ring-1 ring-yellow-300",
   waterlogging: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200",
   general: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
 };
 
 const CASE_STATUS_BADGE: Record<string, string> = {
   new: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-  assigned: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-  acknowledged: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200",
-  investigating: "bg-orange-50 text-orange-800 ring-1 ring-orange-200",
+  assigned: "bg-yellow-100 text-yellow-900 ring-1 ring-yellow-300",
+  acknowledged: "bg-yellow-100 text-yellow-900 ring-1 ring-yellow-300",
+  investigating: "bg-yellow-100 text-yellow-900 ring-1 ring-yellow-300",
   escalated: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
   closed: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
 };
@@ -158,11 +162,9 @@ export const UserPortalView: React.FC<Props> = ({
   const [pinCoords, setPinCoords] = useState<{ lat: number; lon: number } | null>(
     null
   );
-  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(true);
   const [channel, setChannel] = useState("app");
   const [submitting, setSubmitting] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [preview, setPreview] = useState<any>(null);
   const [lastSubmitted, setLastSubmitted] =
     useState<UserReportSubmissionResponse | null>(null);
   const [reportFilter, setReportFilter] = useState<"mine" | "all">("mine");
@@ -245,7 +247,6 @@ export const UserPortalView: React.FC<Props> = ({
 
   const handleSelectDma = (nextDmaId: string) => {
     setDmaHint(nextDmaId);
-    setPreview(null);
     if (!nextDmaId) {
       setPinCoords(null);
       setLandmark("");
@@ -272,13 +273,11 @@ export const UserPortalView: React.FC<Props> = ({
     setDmaHint(chip.dma_id);
     setLandmark(chip.label);
     setPinCoords({ lat: chip.lat, lon: chip.lon });
-    setPreview(null);
     syncTemplateIfActive(selectedIssue, templateLang, chip.dma_id, chip.label);
   };
 
   const handleSelectIssue = (issue: IssueKey) => {
     setSelectedIssue(issue);
-    setPreview(null);
     const activeDma = dmaHint || items[0]?.dma_id || "DMA-MDP-007";
     let activeLm = landmark;
     if (!dmaHint) {
@@ -374,7 +373,6 @@ export const UserPortalView: React.FC<Props> = ({
         const lm = landmarks.find((l) => l.dma_id === bestDma);
         const nextLm = lm?.landmark ?? dmaById[bestDma]?.dma_name ?? "";
         setLandmark(nextLm);
-        setPreview(null);
         setSelectedIssue((curIssue) => {
           if (curIssue) {
             const dmaName = dmaById[bestDma]?.dma_name ?? bestDma;
@@ -411,9 +409,9 @@ export const UserPortalView: React.FC<Props> = ({
     } else {
       const pinIcon = L.divIcon({
         className: "user-pin",
-        html: `<div style="background:#059669;color:#fff;width:24px;height:24px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(5,150,105,0.45)">●</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: `<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center"><div style="position:absolute;inset:0;border-radius:9999px;background:rgba(253,224,71,0.45);border:1.5px solid #EAB308"></div><div style="position:relative;background:#E11D48;color:#fff;width:20px;height:20px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,0.25)">L</div></div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
       });
       pinMarkerRef.current = L.marker([pinCoords.lat, pinCoords.lon], {
         icon: pinIcon,
@@ -421,25 +419,6 @@ export const UserPortalView: React.FC<Props> = ({
     }
     map.panTo([pinCoords.lat, pinCoords.lon], { animate: true });
   }, [pinCoords, showMapPicker]);
-
-  const handleAiPreview = async () => {
-    const trimmed = text.trim();
-    if (trimmed.length < 3) return;
-    setPreviewing(true);
-    try {
-      const res = await api.previewNlp(trimmed, {
-        landmark: landmark.trim() || undefined,
-        dma_id_hint: dmaHint || undefined,
-        lat: pinCoords?.lat ?? null,
-        lon: pinCoords?.lon ?? null,
-      });
-      setPreview(res);
-    } catch {
-      setPreview(null);
-    } finally {
-      setPreviewing(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -456,7 +435,6 @@ export const UserPortalView: React.FC<Props> = ({
         lon: pinCoords?.lon ?? null,
       });
       setLastSubmitted(res);
-      setPreview(res.nlp);
       setText("");
       setIsCustomText(false);
       setSelectedIssue(null);
@@ -473,149 +451,29 @@ export const UserPortalView: React.FC<Props> = ({
 
   const activeAdvisories = items
     .filter((it) => it.priority_score >= 20)
-    .slice(0, 4);
+    .slice(0, 3);
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Left Column: Dynamic Location-Aware Citizen Complaint Form */}
-      <div className="space-y-4 lg:col-span-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-start justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <MessageSquarePlus className="h-4 w-4 text-emerald-600" />
-                Report a Water Problem
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Pick your location &amp; problem — saved live to SQLite DB and
-                routed directly to the Controller Panel.
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+      {/* Left Column: Light-Yellow Guided Citizen Report Form */}
+      <div className="space-y-4 lg:col-span-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <MessageSquarePlus className="h-4 w-4 text-yellow-700" />
+              Report a Water Problem
+            </h2>
+            <span className="shrink-0 rounded-full border border-yellow-300 bg-yellow-100 px-2.5 py-0.5 text-[11px] font-semibold text-yellow-900">
               {operator}
             </span>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            {/* Step 1: Dynamic Location Selection (Area/DMA + Interactive Dhaka Map Picker) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                  <MapPin className="h-3.5 w-3.5 text-sky-600" />
-                  1. Select Your Location
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowMapPicker((v) => !v)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold transition ${
-                    showMapPicker
-                      ? "border-sky-400 bg-sky-600 text-white"
-                      : "border-sky-200 bg-white text-sky-700 hover:bg-sky-50"
-                  }`}
-                >
-                  <MapIcon className="h-3 w-3" />
-                  {showMapPicker ? "Hide Map Picker" : "Pin on Dhaka Map"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                    Area / DMA
-                  </label>
-                  <select
-                    aria-label="Area / DMA"
-                    value={dmaHint}
-                    onChange={(e) => handleSelectDma(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  >
-                    <option value="">Auto-detect from message</option>
-                    {items.map((it) => (
-                      <option key={it.dma_id} value={it.dma_id}>
-                        {it.dma_name} ({it.dma_id})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                    Nearby Landmark
-                  </label>
-                  <input
-                    type="text"
-                    aria-label="Nearby Landmark"
-                    value={landmark}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setLandmark(val);
-                      syncTemplateIfActive(selectedIssue, templateLang, dmaHint, val);
-                    }}
-                    placeholder="Pick chip below or type landmark"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic Per-DMA Landmark Chips from SQLite Gazetteer & Critical Sites */}
-              {dmaLandmarks.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-[10px] font-medium text-slate-500">
-                    Quick Landmarks:
-                  </span>
-                  {dmaLandmarks.slice(0, 8).map((chip, idx) => (
-                    <button
-                      key={`${chip.dma_id}-${chip.label}-${idx}`}
-                      type="button"
-                      onClick={() => handleSelectLandmarkChip(chip)}
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
-                        landmark === chip.label && dmaHint === chip.dma_id
-                          ? "border-emerald-400 bg-emerald-50 font-semibold text-emerald-800"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:text-sky-800"
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {pinCoords && (
-                <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 font-mono text-[10px] text-emerald-800">
-                  <span className="inline-flex items-center gap-1">
-                    <Crosshair className="h-3 w-3" />
-                    Pinned: {pinCoords.lat.toFixed(4)}, {pinCoords.lon.toFixed(4)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPinCoords(null)}
-                    className="text-[10px] font-semibold text-slate-500 hover:text-slate-800"
-                  >
-                    Clear pin
-                  </button>
-                </div>
-              )}
-
-              {/* Interactive Mini Dhaka Map Picker */}
-              {showMapPicker && (
-                <div className="overflow-hidden rounded-lg border border-slate-300 bg-white">
-                  <div
-                    ref={mapElRef}
-                    className="h-48 w-full cursor-crosshair"
-                  />
-                  <div className="border-t border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] text-slate-500">
-                    Click anywhere on Dhaka to drop a pin — auto-selects nearest
-                    DMA &amp; landmark.
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Step 2: Dynamic Problem Selector + Template Language */}
+          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            {/* Issue Type (Light Yellow Active Selection) */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  2. Quick Issue Templates (Adapts to Location)
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-yellow-900">
+                  Issue Type
                 </span>
                 <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-semibold">
                   {(
@@ -631,7 +489,7 @@ export const UserPortalView: React.FC<Props> = ({
                       onClick={() => handleSelectTemplateLang(l.id)}
                       className={`rounded px-1.5 py-0.5 transition ${
                         templateLang === l.id
-                          ? "bg-white text-sky-700 shadow-sm"
+                          ? "bg-white text-yellow-900 shadow-sm"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -640,7 +498,7 @@ export const UserPortalView: React.FC<Props> = ({
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 {ISSUE_OPTIONS.map((opt) => {
                   const active = selectedIssue === opt.key;
                   return (
@@ -648,16 +506,27 @@ export const UserPortalView: React.FC<Props> = ({
                       key={opt.key}
                       type="button"
                       onClick={() => handleSelectIssue(opt.key)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition ${
+                      className={`rounded-xl border px-3 py-2.5 text-left transition ${
                         active
-                          ? "border-sky-500 bg-sky-50 ring-1 ring-sky-200"
-                          : "border-slate-200 bg-slate-50 hover:border-sky-300 hover:bg-sky-50/50"
+                          ? "border-yellow-400 bg-yellow-50 ring-1 ring-yellow-300"
+                          : "border-slate-200 bg-slate-50/70 hover:border-yellow-300 hover:bg-yellow-50/40"
                       }`}
                     >
-                      <div className="font-semibold text-slate-800">
-                        {opt.label}
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-xs font-semibold ${
+                            active ? "text-yellow-900" : "text-slate-800"
+                          }`}
+                        >
+                          {opt.label}
+                        </span>
+                        {active && (
+                          <span className="rounded-full border border-yellow-300 bg-yellow-100 px-2 py-0.5 text-[10px] font-semibold text-yellow-900">
+                            Selected
+                          </span>
+                        )}
                       </div>
-                      <div className="font-bengali text-[10px] text-slate-500">
+                      <div className="font-bengali mt-0.5 text-[11.5px] text-slate-500">
                         {opt.bn}
                       </div>
                     </button>
@@ -666,9 +535,98 @@ export const UserPortalView: React.FC<Props> = ({
               </div>
             </div>
 
+            {/* Location & Interactive Dhaka Mini-Map */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-yellow-900">
+                  Location
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowMapPicker((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-yellow-300 hover:bg-yellow-50 hover:text-yellow-900"
+                >
+                  <MapIcon className="h-3 w-3" />
+                  {showMapPicker ? "Hide Map" : "Show Map"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    Area / DMA
+                  </label>
+                  <select
+                    aria-label="Area / DMA"
+                    value={dmaHint}
+                    onChange={(e) => handleSelectDma(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 focus:border-yellow-400 focus:bg-white focus:outline-none"
+                  >
+                    <option value="">Auto-detect from message</option>
+                    {items.map((it) => (
+                      <option key={it.dma_id} value={it.dma_id}>
+                        {it.dma_name} ({it.dma_id})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                    Nearby Landmark
+                  </label>
+                  <input
+                    type="text"
+                    aria-label="Nearby Landmark"
+                    value={landmark}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLandmark(val);
+                      syncTemplateIfActive(selectedIssue, templateLang, dmaHint, val);
+                    }}
+                    placeholder="Select quick pin or type landmark"
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-yellow-400 focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {dmaLandmarks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">Quick pins:</span>
+                  {dmaLandmarks.slice(0, 6).map((chip, idx) => (
+                    <button
+                      key={`${chip.dma_id}-${chip.label}-${idx}`}
+                      type="button"
+                      onClick={() => handleSelectLandmarkChip(chip)}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                        landmark === chip.label && dmaHint === chip.dma_id
+                          ? "border-yellow-400 bg-yellow-100 font-semibold text-yellow-900"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:border-yellow-300 hover:bg-yellow-50 hover:text-yellow-900"
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {showMapPicker && (
+                <div className="relative overflow-hidden rounded-xl border border-sky-200 bg-white">
+                  <div
+                    ref={mapElRef}
+                    className="h-40 w-full cursor-crosshair"
+                  />
+                  <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] rounded-full border border-slate-200 bg-white/95 px-3 py-1 font-mono text-[10.5px] font-medium text-slate-800 shadow-sm">
+                    {landmark || "Dhaka"} · Tap to adjust pin
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Description */}
             <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                Describe Your Water Problem *
+              <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                Description
               </label>
               <textarea
                 rows={3}
@@ -680,141 +638,79 @@ export const UserPortalView: React.FC<Props> = ({
                   setText(e.target.value);
                   setIsCustomText(true);
                 }}
-                placeholder="Select a location & template above, or type freely in বাংলা, Banglish, or English..."
-                className="font-bengali w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                placeholder="Describe the water problem in বাংলা or English..."
+                className="font-bengali w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-yellow-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-yellow-300"
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                Reporting Channel
-              </label>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[
-                  { id: "app", label: "Mobile App" },
-                  { id: "call_center", label: "Call Center" },
-                  { id: "ward_booth", label: "Ward Booth" },
-                  { id: "social", label: "Social" },
-                ].map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => setChannel(ch.id)}
-                    className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
-                      channel === ch.id
-                        ? "border-sky-500 bg-sky-50 font-semibold text-sky-800"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                    }`}
-                  >
-                    {ch.label}
-                  </button>
-                ))}
-              </div>
+            {/* Channel */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { id: "app", label: "Mobile App" },
+                { id: "call_center", label: "Call Center" },
+                { id: "ward_booth", label: "Ward Booth" },
+                { id: "social", label: "Social" },
+              ].map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => setChannel(ch.id)}
+                  className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                    channel === ch.id
+                      ? "border-yellow-400 bg-yellow-50 font-semibold text-yellow-900"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {ch.label}
+                </button>
+              ))}
             </div>
 
             {readOnly && (
               <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                Complaint submission is paused while DB Snapshot Mode is active.
+                Report submission is temporarily paused in read-only mode.
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={readOnly || previewing || text.trim().length < 3}
-                onClick={handleAiPreview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-sky-600" />
-                {previewing ? "Checking..." : "AI Pre-Check"}
-              </button>
-              <button
-                type="submit"
-                disabled={readOnly || submitting || text.trim().length < 3}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {submitting ? "Saving to DB..." : "Submit Water Complaint"}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={readOnly || submitting || text.trim().length < 3}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-300 px-4 py-2.5 text-xs font-bold text-yellow-950 shadow-sm transition hover:bg-yellow-400 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {submitting ? "Submitting..." : "Submit Report"}
+            </button>
           </form>
-
-          {/* Live AI NLP Pre-Check Box */}
-          {preview && (
-            <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-[11px]">
-              <div className="mb-1.5 flex items-center justify-between font-bold text-sky-900">
-                <span className="inline-flex items-center gap-1">
-                  <Languages className="h-3.5 w-3.5" />
-                  Bilingual NLP Classification
-                </span>
-                <span className="font-mono text-[10px] font-medium text-sky-700">
-                  {preview.latency_ms} ms
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-sky-800 ring-1 ring-sky-200">
-                  lang: {preview.detected_language}
-                </span>
-                {(preview.intents ?? []).map((it: string) => (
-                  <span
-                    key={it}
-                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                      INTENT_BADGE[it] ?? INTENT_BADGE.general
-                    }`}
-                  >
-                    {it}
-                  </span>
-                ))}
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                    preview.location?.needs_review
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-emerald-100 text-emerald-800"
-                  }`}
-                >
-                  DMA: {preview.location?.resolved_dma_id ?? "Needs Review"} (
-                  {Math.round((preview.location?.geo_confidence ?? 0) * 100)}%)
-                </span>
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Submission Receipt Card */}
+        {/* Light-Yellow Submission Receipt Card */}
         {lastSubmitted && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50/85 p-4 shadow-sm">
+          <div className="rounded-2xl border border-yellow-300 bg-yellow-50 p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Saved to SQLite DB —{" "}
+              <div className="flex items-center gap-1.5 text-xs font-bold text-yellow-950">
+                <CheckCircle2 className="h-4 w-4 text-yellow-700" />
+                Report Logged —{" "}
                 <span className="font-mono">{lastSubmitted.report_id}</span>
               </div>
-              <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                Audit: {lastSubmitted.submitted_by}
+              <span className="rounded-full border border-yellow-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-yellow-900">
+                {lastSubmitted.submitted_by}
               </span>
             </div>
-            <p className="font-bengali mt-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-800">
+            <p className="font-bengali mt-2 rounded-lg border border-yellow-200 bg-white px-3 py-2 text-xs text-slate-800">
               “{lastSubmitted.text}”
             </p>
             {lastSubmitted.dma_summary && (
-              <div className="mt-2.5 space-y-1.5 text-[11px] text-emerald-950">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
+              <div className="mt-2.5 space-y-1.5 text-[11px] text-yellow-950">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
                   <span>
-                    Area: <strong>{lastSubmitted.dma_summary.dma_name}</strong> (
-                    {lastSubmitted.dma_summary.dma_id})
+                    Area: <strong>{lastSubmitted.dma_summary.dma_name}</strong>
                   </span>
                   <span>
-                    Queue Rank: <strong>#{lastSubmitted.dma_summary.rank}</strong>
-                  </span>
-                  <span>
-                    Score:{" "}
-                    <strong>
-                      {lastSubmitted.dma_summary.priority_score.toFixed(1)}
-                    </strong>
+                    Rank: <strong>#{lastSubmitted.dma_summary.rank}</strong>
                   </span>
                 </div>
-                <p className="font-bengali text-[12.5px] leading-relaxed text-emerald-900">
+                <p className="font-bengali text-[12.5px] leading-relaxed text-slate-800">
                   {lastSubmitted.dma_summary.bangla_alert}
                 </p>
               </div>
@@ -828,177 +724,157 @@ export const UserPortalView: React.FC<Props> = ({
               }
               className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700"
             >
-              View Live Impact in Controller Panel
+              View in Control Room
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
       </div>
 
-      {/* Right Column: Submitted Complaints Tracker & Area Advisories */}
-      <div className="space-y-4 lg:col-span-7">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <UserCheck className="h-4 w-4 text-sky-600" />
-                Submitted Water Complaints &amp; Control-Room Status
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Persisted in SQLite `citizen_reports` · synced live with Dhaka
-                WASA Control Room
-              </p>
-            </div>
+      {/* Right Column: My Reports & Area Advisories */}
+      <div className="space-y-4 lg:col-span-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <UserCheck className="h-4 w-4 text-yellow-700" />
+              My Reports
+            </h3>
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-medium">
               <button
                 type="button"
                 onClick={() => setReportFilter("mine")}
                 className={`rounded-md px-2.5 py-1 transition ${
                   reportFilter === "mine"
-                    ? "bg-white font-semibold text-emerald-700 shadow-sm"
+                    ? "bg-yellow-100 font-semibold text-yellow-900 ring-1 ring-yellow-300"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                User Portal ({userPortalReports.length})
+                {userPortalReports.length} Active
               </button>
               <button
                 type="button"
                 onClick={() => setReportFilter("all")}
                 className={`rounded-md px-2.5 py-1 transition ${
                   reportFilter === "all"
-                    ? "bg-white font-semibold text-sky-700 shadow-sm"
+                    ? "bg-white font-semibold text-slate-900 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                All Feed ({recentReports.length})
+                All ({recentReports.length})
               </button>
             </div>
           </div>
 
           {displayedReports.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
-              No citizen portal complaints submitted yet. Pick your location and
-              problem on the left to submit one directly to the Controller Panel.
+            <div className="rounded-xl border border-dashed border-yellow-300 bg-yellow-50/50 p-6 text-center text-xs text-slate-600">
+              No reports submitted yet. Select an issue type and location on the left to submit a report.
             </div>
           ) : (
-            <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
-              {displayedReports.map((r) => (
-                <div
-                  key={r.report_id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs transition hover:border-slate-300"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] font-bold text-slate-900">
-                        {r.report_id}
-                      </span>
-                      {r.submitted_by && (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                          {r.submitted_by}
+            <div className="max-h-[400px] space-y-2.5 overflow-y-auto pr-1">
+              {displayedReports.map((r, idx) => {
+                const isPortal = r.source === "user_portal";
+                return (
+                  <div
+                    key={r.report_id}
+                    className={`rounded-xl border p-3.5 text-xs transition ${
+                      isPortal || idx === 0
+                        ? "border-yellow-300 bg-yellow-50/80"
+                        : "border-slate-200 bg-slate-50/70"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11.5px] font-bold text-slate-900">
+                          {r.report_id}
                         </span>
-                      )}
-                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600 ring-1 ring-slate-200">
-                        {r.channel}
-                      </span>
-                      {r.intents.map((it) => (
+                        {r.intents.map((it) => (
+                          <span
+                            key={it}
+                            className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                              INTENT_BADGE[it] ?? INTENT_BADGE.general
+                            }`}
+                          >
+                            {INTENT_LABEL[it] ?? it}
+                          </span>
+                        ))}
+                      </div>
+
+                      {r.linked_case ? (
                         <span
-                          key={it}
-                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                            INTENT_BADGE[it] ?? INTENT_BADGE.general
+                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                            CASE_STATUS_BADGE[r.linked_case.status] ??
+                            CASE_STATUS_BADGE.new
                           }`}
                         >
-                          {it}
+                          {r.linked_case.owner_crew_id
+                            ? `Crew Assigned · ${r.linked_case.owner_crew_id}`
+                            : r.linked_case.status}
                         </span>
-                      ))}
+                      ) : (
+                        <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-sky-700">
+                          Received
+                        </span>
+                      )}
                     </div>
 
+                    <p className="font-bengali mt-2 text-[13px] text-slate-800">
+                      {r.text}
+                    </p>
+
                     {r.linked_case ? (
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                          CASE_STATUS_BADGE[r.linked_case.status] ??
-                          CASE_STATUS_BADGE.new
-                        }`}
-                      >
-                        {r.linked_case.case_id}: {r.linked_case.status}
-                        {r.linked_case.owner_crew_id
-                          ? ` (${r.linked_case.owner_crew_id})`
-                          : ""}
-                      </span>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold">
+                        <span className="rounded-full border border-yellow-300 bg-yellow-100 px-2 py-0.5 text-yellow-900">
+                          1. Logged ✓
+                        </span>
+                        <span className="text-yellow-700">→</span>
+                        <span className="rounded-full border border-yellow-300 bg-yellow-100 px-2 py-0.5 text-yellow-900">
+                          2. Verified ✓
+                        </span>
+                        <span className="text-yellow-700">→</span>
+                        <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700">
+                          3. Crew Active
+                        </span>
+                      </div>
                     ) : (
-                      <span className="rounded-full bg-slate-200/80 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-                        Queued in Control Center
-                      </span>
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+                        <MapPin className="h-3 w-3 text-yellow-700" />
+                        <span>
+                          {r.dma_name ?? r.resolved_dma_id ?? "Dhaka"}
+                          {r.landmark ? ` · ${r.landmark}` : ""}
+                        </span>
+                      </div>
                     )}
                   </div>
-
-                  <p className="font-bengali mt-1.5 text-[13px] text-slate-800">
-                    {r.text}
-                  </p>
-
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-500">
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      <MapPin className="h-3 w-3 text-sky-600" />
-                      {r.resolved_dma_id ? (
-                        <>
-                          <strong className="text-slate-700">
-                            {r.dma_name ?? r.resolved_dma_id}
-                          </strong>{" "}
-                          <span className="font-mono">({r.resolved_dma_id})</span>
-                          {r.dma_rank != null && (
-                            <span className="ml-1 rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] text-sky-700">
-                              Rank #{r.dma_rank}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-amber-700">
-                          Location needs operator review
-                        </span>
-                      )}
-                      {r.landmark && <span>· {r.landmark}</span>}
-                      {r.lat != null && r.lon != null && (
-                        <span className="font-mono text-[9.5px] text-slate-400">
-                          ({r.lat.toFixed(4)}, {r.lon.toFixed(4)})
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      {formatUtcAndLocal(r.ts)}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
-        {/* Public Dhaka Water Advisories */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        {/* Area Advisories (Stacked Full-Width Bangla Cards) */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Droplets className="h-4 w-4 text-sky-600" />
-              Live Dhaka Area Water Advisories (বাংলা সতর্কবার্তা)
+              Area Advisories
             </h3>
-            <span className="font-mono text-[10px] text-slate-500">
-              Public-Safe Grounded Alerts
-            </span>
           </div>
           {activeAdvisories.length === 0 ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-800">
-              All monitored Dhaka DMAs are operating normally.
+            <div className="rounded-xl border border-yellow-200 bg-yellow-50/70 p-3 text-xs text-yellow-900">
+              All monitored Dhaka areas are operating normally.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="space-y-2.5">
               {activeAdvisories.map((it) => (
                 <div
                   key={it.dma_id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs"
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900">
                       {it.dma_name}
                     </span>
-                    <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 ring-1 ring-sky-200">
+                    <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700">
                       {it.dma_id}
                     </span>
                   </div>

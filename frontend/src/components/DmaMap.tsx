@@ -286,9 +286,7 @@ export const DmaMap: React.FC<Props> = ({
     <div className="relative flex h-[620px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-slate-900">
-            Interactive Dhaka DMA Geo Map
-          </span>
+          <span className="font-bold text-slate-900">Dhaka Risk Map</span>
           <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
             {(["streets", "light", "satellite"] as BasemapStyle[]).map((s) => (
               <button
@@ -305,44 +303,26 @@ export const DmaMap: React.FC<Props> = ({
               </button>
             ))}
           </div>
-          <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
-            {maptilerKey ? "MapTiler" : "OSM / Esri"}
-          </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm bg-red-500" /> High Risk
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-yellow-400" /> Report Flood
+            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Normal
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm border border-amber-600 bg-slate-400" /> Stale/Offline
+            <span className="inline-block h-3.5 w-3.5 rounded bg-sky-600 text-center text-[9px] font-bold text-white">H</span> Clinic
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-indigo-500" /> Billing
+            <span className="h-2.5 w-2.5 rounded-full border border-rose-700 bg-rose-500" /> Leak
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-3.5 w-3.5 rounded bg-rose-600 text-center text-[9px] font-bold text-white">H</span> Critical Site
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full border border-rose-700 bg-rose-400" /> Leak
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full border border-amber-700 bg-amber-400" /> No Water
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full border border-sky-700 bg-sky-400" /> Low Pressure
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full border border-indigo-700 bg-indigo-400" /> Waterlogging
+            <span className="h-2.5 w-2.5 rounded-full border border-amber-700 bg-amber-500" /> Low Pressure
           </span>
         </div>
       </div>
       <div ref={containerRef} className="z-10 flex-1" />
-      <div className="border-t border-slate-200 bg-slate-50 px-4 py-1.5 text-[11px] text-slate-500">
-        Solid border = surveyed starter GeoJSON polygon (DMA-GUL-014, DMA-MDP-007) · Dashed border = synthetic centroid polygon · Click any DMA to inspect evidence on the right
-      </div>
     </div>
   );
 };

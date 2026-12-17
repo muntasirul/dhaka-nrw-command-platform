@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Clock, Shield, User } from "lucide-react";
-import { api, formatUtcAndLocal, isStaticDemoMode } from "./api";
+import { AlertTriangle, Shield, User } from "lucide-react";
+import { api, isStaticDemoMode } from "./api";
 import { CasesView } from "./components/CasesView";
 import { CommandView } from "./components/CommandView";
 import { DmaMap } from "./components/DmaMap";
@@ -26,29 +26,16 @@ import {
   type ScenarioState,
 } from "./types";
 
-const VIEW_TITLE: Record<NavTab, { title: string; subtitle: string }> = {
-  queue: {
-    title: "DMA Leak Investigation Queue",
-    subtitle: "Multi-role AI fusion with grounded English & Bangla evidence",
-  },
-  map: {
-    title: "Interactive Dhaka DMA Geo Map",
-    subtitle:
-      "Risk-colored polygons, critical hospitals/clinics/schools & deduplicated citizen report clusters",
-  },
-  cases: {
-    title: "Human-Owned Cases & Immutable Audit Trail",
-    subtitle:
-      "Shift-constrained crew assignment, full lifecycle tracking & JSON/CSV audit exports",
-  },
-  observability: {
-    title: "Live Observability, Validation & Quarantine",
-    subtitle:
-      "Component /health, Prometheus /metrics, Offline Validation & 5-Fold CV, Bilingual NLP Tester & Ingest Quarantine",
-  },
+const VIEW_TITLE: Record<NavTab, { title: string }> = {
+  queue: { title: "Priority Queue" },
+  map: { title: "Dhaka Risk Map" },
+  cases: { title: "Field Cases" },
+  observability: { title: "Observability" },
 };
 
-const LiveClockPill: React.FC = () => {
+const LiveClockPill: React.FC<{ isUserPortal?: boolean }> = ({
+  isUserPortal = false,
+}) => {
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -58,22 +45,28 @@ const LiveClockPill: React.FC = () => {
 
   const formatted = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Dhaka",
-    weekday: "short",
     day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hour12: false,
   }).format(now);
 
   return (
     <span
-      title="Real-time Bangladesh Standard Time (Asia/Dhaka, UTC+6)"
-      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1 font-mono text-[11px] font-medium tabular-nums text-emerald-900"
+      title="Bangladesh Standard Time (Asia/Dhaka)"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium tabular-nums ${
+        isUserPortal
+          ? "border-yellow-300 bg-yellow-50 text-yellow-900"
+          : "border-emerald-200 bg-emerald-50/80 text-emerald-900"
+      }`}
     >
-      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+      <span
+        className={`h-2 w-2 animate-pulse rounded-full ${
+          isUserPortal ? "bg-yellow-500" : "bg-emerald-500"
+        }`}
+      />
       <span>{formatted} BST</span>
     </span>
   );
@@ -457,16 +450,12 @@ export default function App() {
   const disabledRoles = chaos?.disabled_roles ?? [];
   const hdr =
     panelMode === "user"
-      ? {
-          title: "Dhaka Citizen Water Complaint Portal",
-          subtitle:
-            "Report water outages, low pressure, pipe leaks, or waterlogging in বাংলা, Banglish, or English",
-        }
+      ? { title: "Citizen Water Portal" }
       : VIEW_TITLE[activeTab];
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-slate-900 lg:flex-row">
-      {/* Left Sidebar (Civic Daylight) */}
+      {/* Left Sidebar (Civic Daylight Pro) */}
       <Sidebar
         panelMode={panelMode}
         onPanelModeChange={handlePanelModeChange}
@@ -488,17 +477,20 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="min-w-0 flex-1">
-        {/* Clean Light Workspace Header */}
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur">
+        {/* Clean Single-Row Workspace Header (64px) */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-6 py-3.5 backdrop-blur">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                {hdr.title}
-              </h1>
-              <p className="text-xs text-slate-500">{hdr.subtitle}</p>
-            </div>
+            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              {hdr.title}
+            </h1>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              {isStaticDemoMode() && (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600">
+                  Demo Mode
+                </span>
+              )}
+              <LiveClockPill isUserPortal={panelMode === "user"} />
               <button
                 type="button"
                 onClick={() =>
@@ -506,44 +498,22 @@ export default function App() {
                     panelMode === "user" ? "controller" : "user"
                   )
                 }
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                  panelMode === "user"
-                    ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                    : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900"
               >
                 {panelMode === "user" ? (
                   <>
-                    <Shield className="h-3.5 w-3.5" />
-                    Switch to Controller
+                    <Shield className="h-3.5 w-3.5 text-sky-600" />
+                    Control Room
                   </>
                 ) : (
                   <>
-                    <User className="h-3.5 w-3.5" />
-                    Switch to User Panel
+                    <User className="h-3.5 w-3.5 text-yellow-700" />
+                    Citizen Portal
                   </>
                 )}
               </button>
-              {isStaticDemoMode() && (
-                <span
-                  title="Running on GitHub Pages with real exported backend snapshots & in-browser interactive demo state"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-800"
-                >
-                  Interactive Demo
-                </span>
-              )}
-              <LiveClockPill />
-              <span
-                title="Dataset simulated operational clock (as_of) used for SLA, shift windows & Scenario C lag"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] tabular-nums text-slate-700"
-              >
-                <Clock className="h-3.5 w-3.5 text-sky-600" />
-                <span className="font-semibold text-slate-500">Sim:</span>
-                {formatUtcAndLocal(priorities?.as_of)}
-              </span>
               {scenarioState && scenarioState.applied_scenarios.length > 0 && (
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-800">
-                  Active:{" "}
                   {scenarioState.applied_scenarios
                     .map((s) => s.toUpperCase())
                     .join(", ")}

@@ -48,6 +48,24 @@ const STATUS_BADGE: Record<string, string> = {
   closed: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
+const ACTION_LABEL: Record<string, string> = {
+  case_created: "Case Created",
+  case_assigned: "Crew Assigned",
+  case_acknowledged: "Acknowledged",
+  case_investigating: "Investigating",
+  case_escalated: "Escalated",
+  case_closed: "Case Closed",
+  citizen_report_submitted: "Report Linked",
+  scenario_replayed: "Scenario Updated",
+  work_order_closed: "Work Order Closed",
+};
+
+const formatAction = (a: string) =>
+  ACTION_LABEL[a.toLowerCase()] ??
+  a
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
 const WORKFLOW_STEPS = [
   "new",
   "assigned",
@@ -139,7 +157,7 @@ export const CasesView: React.FC<Props> = ({
         >
           <div className="mb-2.5 flex items-center gap-2 text-xs font-bold text-slate-900">
             <FolderPlus className="h-4 w-4 text-sky-600" />
-            Open Human-Owned Investigation Case
+            New Case
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -149,13 +167,13 @@ export const CasesView: React.FC<Props> = ({
             >
               {priorities.map((p) => (
                 <option key={p.dma_id} value={p.dma_id}>
-                  #{p.rank} {p.dma_id} — {p.dma_name} ({p.pattern})
+                  #{p.rank} {p.dma_id} — {p.dma_name}
                 </option>
               ))}
             </select>
             <input
               type="text"
-              placeholder="Initial coordinator note (optional)"
+              placeholder="Note (optional)"
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none"
@@ -163,11 +181,11 @@ export const CasesView: React.FC<Props> = ({
             <button
               type="submit"
               disabled={readOnly}
-              title={readOnly ? "Read-only snapshot mode active" : "Create case"}
+              title={readOnly ? "Read-only mode active" : "New case"}
               className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <FolderPlus className="h-3.5 w-3.5" />
-              Create Case
+              + New Case
             </button>
           </div>
         </form>
@@ -176,7 +194,7 @@ export const CasesView: React.FC<Props> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <ClipboardList className="h-4 w-4 text-sky-600" />
-              Active &amp; Historical Cases ({filteredCases.length})
+              Cases ({filteredCases.length})
             </div>
             <div className="flex flex-wrap gap-1 text-[11px]">
               {[
@@ -309,7 +327,7 @@ export const CasesView: React.FC<Props> = ({
                       <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                         <input
                           type="text"
-                          placeholder="Action note (recorded in immutable audit log)"
+                          placeholder="Add note (optional)"
                           value={note}
                           onChange={(e) =>
                             setNoteInput((prev) => ({
@@ -375,12 +393,9 @@ export const CasesView: React.FC<Props> = ({
                             </div>
 
                             {needsOverride && (
-                              <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-2.5">
-                                <div className="text-[10.5px] font-semibold text-amber-900">
-                                  Crew <span className="font-mono">{selectedCrewId}</span> is{" "}
-                                  {overrideWhy}. Click{" "}
-                                  <strong>Manual Override &amp; Assign</strong> above
-                                  (or customize the audit reason below):
+                              <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+                                <div className="text-[11px] font-semibold text-amber-900">
+                                  Off-shift assignment requires a reason:
                                 </div>
                                 <div className="flex flex-wrap gap-1">
                                   {[
@@ -513,13 +528,13 @@ export const CasesView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Right 40%: Immutable Audit Log */}
+      {/* Right 40%: Activity Log */}
       <div className="xl:col-span-5">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <History className="h-4 w-4 text-emerald-600" />
-              Immutable Audit Log ({audit.length})
+              Activity Log ({audit.length})
             </div>
             <div className="flex items-center gap-1.5">
               {isStaticDemoMode() ? (
@@ -612,14 +627,11 @@ export const CasesView: React.FC<Props> = ({
                   <div key={entry.id} className="p-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">
-                          {entry.action}
+                        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 ring-1 ring-sky-200">
+                          {formatAction(entry.action)}
                         </span>
                         <span className="font-mono font-bold text-slate-900">
                           {entry.entity_id}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          ({entry.entity_type})
                         </span>
                       </div>
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
@@ -634,10 +646,7 @@ export const CasesView: React.FC<Props> = ({
                     )}
 
                     <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-slate-400">
-                      <span>
-                        Rec: {entry.ts.slice(11, 19)}Z · Sim:{" "}
-                        {entry.sim_ts ?? "—"}
-                      </span>
+                      <span>{entry.ts.slice(11, 19)} UTC</span>
                       {(entry.before || entry.after) && (
                         <button
                           type="button"

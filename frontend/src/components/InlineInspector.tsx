@@ -44,11 +44,19 @@ interface Props {
 }
 
 const ROLE_META: { key: string; label: string; short: string; color: string; text: string }[] = [
-  { key: "temporal", label: "Role 1: Temporal / NRW", short: "Temp", color: "bg-sky-500", text: "text-sky-700" },
-  { key: "hydraulic", label: "Role 2: Hydraulic & Asset", short: "Hydr", color: "bg-amber-500", text: "text-amber-700" },
-  { key: "citizen_nlp", label: "Role 3: Citizen NLP", short: "NLP", color: "bg-yellow-500", text: "text-yellow-700" },
-  { key: "impact_ranker", label: "Role 4: Impact Ranker", short: "Imp", color: "bg-rose-500", text: "text-rose-700" },
+  { key: "temporal", label: "Night Flow", short: "Flow", color: "bg-sky-500", text: "text-sky-700" },
+  { key: "hydraulic", label: "Pressure & Assets", short: "Pressure", color: "bg-amber-500", text: "text-amber-700" },
+  { key: "citizen_nlp", label: "Citizen Reports", short: "Reports", color: "bg-violet-500", text: "text-violet-700" },
+  { key: "impact_ranker", label: "Area Impact", short: "Impact", color: "bg-rose-500", text: "text-rose-700" },
 ];
+
+const INTENT_LABEL: Record<string, string> = {
+  leak_burst: "Pipe Leak",
+  no_water: "No Water",
+  low_pressure: "Low Pressure",
+  waterlogging: "Waterlogging",
+  general: "General",
+};
 
 const MATRIX_STYLE: Record<string, string> = {
   elevated: "bg-rose-50 text-rose-700 border-rose-200 font-semibold",
@@ -144,18 +152,13 @@ export const InlineInspector: React.FC<Props> = ({
               <strong className="font-mono text-slate-900 tabular-nums">
                 {item.priority_score.toFixed(1)}
               </strong>
-              /100
             </div>
           </div>
 
           <button
             type="button"
             disabled={readOnly}
-            title={
-              readOnly
-                ? "Disabled during DB Read-Only Snapshot mode"
-                : "Open human-owned case for this DMA"
-            }
+            title={readOnly ? "Disabled in read-only mode" : "Open case"}
             onClick={() =>
               onOpenCase(
                 item.dma_id,
@@ -178,34 +181,34 @@ export const InlineInspector: React.FC<Props> = ({
             onClick={() => setSubTab("overview")}
             className={`flex-1 rounded-md py-1.5 transition ${
               subTab === "overview"
-                ? "bg-white font-semibold text-sky-700 shadow-sm"
+                ? "bg-white font-semibold text-slate-900 shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Evidence &amp; বাংলা
+            Summary
           </button>
           <button
             type="button"
             onClick={() => setSubTab("roles")}
             className={`flex-1 rounded-md py-1.5 transition ${
               subTab === "roles"
-                ? "bg-white font-semibold text-sky-700 shadow-sm"
+                ? "bg-white font-semibold text-slate-900 shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            4 Roles &amp; Matrix
+            Signals
           </button>
           <button
             type="button"
             onClick={() => setSubTab("chart")}
             className={`inline-flex flex-1 items-center justify-center gap-1 rounded-md py-1.5 transition ${
               subTab === "chart"
-                ? "bg-white font-semibold text-sky-700 shadow-sm"
+                ? "bg-white font-semibold text-slate-900 shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <BarChart3 className="h-3 w-3" />
-            28d Trend
+            Trend
           </button>
         </div>
       </div>
@@ -214,24 +217,24 @@ export const InlineInspector: React.FC<Props> = ({
       <div className="space-y-3.5 p-4 text-xs">
         {subTab === "overview" && (
           <>
-            {/* Grounded Bangla Alert */}
+            {/* Bangla Alert */}
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-3.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
                   <Languages className="h-3.5 w-3.5" />
-                  বাংলা সতর্কবার্তা (Role 5)
+                  বাংলা সতর্কবার্তা
                 </span>
-                <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-                  assert_safe: PASS
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                  Verified
                 </span>
               </div>
-              <p className="font-bengali text-[14.5px] text-emerald-950">
+              <p className="font-bengali text-[14px] text-emerald-950">
                 {exp.bangla_alert}
               </p>
             </div>
 
-            {/* 4 Mini Role Score Chips */}
-            <div className="grid grid-cols-4 gap-2 text-center font-mono">
+            {/* 4 Signal Score Cards with Top Accent Bar */}
+            <div className="grid grid-cols-4 gap-2 text-center">
               {ROLE_META.map((rm) => {
                 const ro = item.roles?.[rm.key];
                 const isDown = ro?.status === "down";
@@ -241,44 +244,40 @@ export const InlineInspector: React.FC<Props> = ({
                     className={`rounded-lg border p-2 ${
                       isDown
                         ? "border-purple-200 bg-purple-50"
-                        : "border-slate-200 bg-slate-50"
+                        : "border-slate-200 bg-slate-50/80"
                     }`}
                   >
-                    <div className="text-[10px] text-slate-500">
-                      {rm.short} ({Math.round((item.weights?.[rm.key] ?? 0) * 100)}%)
+                    <div
+                      className={`mx-auto mb-1.5 h-0.5 w-10 rounded-full ${
+                        isDown ? "bg-purple-400" : rm.color
+                      }`}
+                    />
+                    <div className="text-[10px] font-medium text-slate-500">
+                      {rm.short}
                     </div>
                     <div
-                      className={`mt-0.5 text-sm font-bold tabular-nums ${
-                        isDown ? "text-purple-700" : rm.text
+                      className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
+                        isDown ? "text-purple-700" : "text-slate-900"
                       }`}
                     >
-                      {isDown ? "DOWN" : Math.round((ro?.score ?? 0) * 100)}
+                      {isDown ? "OFF" : Math.round((ro?.score ?? 0) * 100)}
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Transparent Confidence Drivers */}
+            {/* Key Signals */}
             {item.confidence_drivers && item.confidence_drivers.length > 0 && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
-                <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  <span>Confidence Drivers ({confPct}%)</span>
-                  {item.roles?.temporal?.features?.leak_probability != null && (
-                    <span className="font-mono text-sky-700">
-                      Platt P(leak)={" "}
-                      {Math.round(
-                        Number(item.roles.temporal.features.leak_probability) * 100
-                      )}
-                      %
-                    </span>
-                  )}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5">
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Key Signals
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {item.confidence_drivers.map((drv, i) => (
                     <span
                       key={i}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] text-slate-700"
+                      className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-slate-700"
                     >
                       {drv}
                     </span>
@@ -322,24 +321,24 @@ export const InlineInspector: React.FC<Props> = ({
                 </div>
               )}
 
-            {/* Safe Next Step & Impact */}
+            {/* Recommended Action */}
             <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
               <div className="text-[10px] font-bold uppercase tracking-wider text-sky-700">
-                Safe Next Step (auto_dispatch: false)
+                Recommended Action
               </div>
               <div className="mt-0.5 font-semibold text-slate-900">
                 {exp.safe_next_step_text}
               </div>
               <div className="mt-1 text-[11px] text-slate-600">{exp.impact}</div>
-              <div className="mt-1.5 font-mono text-[10px] font-medium text-sky-800">
+              <div className="mt-1.5 font-mono text-[10.5px] font-medium text-sky-800">
                 Crew: {item.crew_recommendation}
               </div>
             </div>
 
-            {/* Grounded Evidence */}
+            {/* Evidence */}
             <div>
               <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Grounded Evidence (Stored DB Metrics)
+                Supporting Evidence
               </div>
               <ul className="space-y-1.5">
                 {exp.evidence.map((ev, i) => (
@@ -348,18 +347,19 @@ export const InlineInspector: React.FC<Props> = ({
                     className="rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-2 text-slate-800"
                   >
                     <div>• {ev.text}</div>
-                    <code className="text-[10px] text-sky-700">{ev.field}</code>
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Citizen Reports for Selected DMA */}
+            {/* Recent Reports for Selected DMA */}
             {recentReports.filter((r) => r.resolved_dma_id === item.dma_id)
               .length > 0 && (
               <div>
-                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                  Citizen Complaints for {item.dma_id} (DB)
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Recent Reports (
+                  {recentReports.filter((r) => r.resolved_dma_id === item.dma_id).length}
+                  )
                 </div>
                 <div className="space-y-1.5">
                   {recentReports
@@ -370,20 +370,21 @@ export const InlineInspector: React.FC<Props> = ({
                         key={r.report_id}
                         className={`rounded-lg border px-2.5 py-2 text-[11px] ${
                           r.source === "user_portal"
-                            ? "border-emerald-200 bg-emerald-50/70"
+                            ? "border-yellow-300 bg-yellow-50/70"
                             : "border-slate-200 bg-slate-50"
                         }`}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px]">
-                          <span className="font-bold text-slate-800">
-                            {r.report_id}
-                            {r.submitted_by ? ` (${r.submitted_by})` : ""}
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px]">
+                          <span className="font-semibold text-slate-800">
+                            {r.landmark || r.dma_name || r.report_id}
                           </span>
-                          <span className="text-sky-700">
-                            {r.intents.join(", ")}
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                            {r.intents
+                              .map((it) => INTENT_LABEL[it] ?? it)
+                              .join(", ")}
                           </span>
                         </div>
-                        <p className="font-bengali mt-0.5 text-slate-800">
+                        <p className="font-bengali mt-0.5 text-slate-700">
                           {r.text}
                         </p>
                       </div>
@@ -447,12 +448,9 @@ export const InlineInspector: React.FC<Props> = ({
                   aria-expanded={showHumanDecisions}
                   className="flex w-full items-center justify-between px-3 py-2 text-left transition hover:bg-slate-100/80"
                 >
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                    <UserCheck className="h-3.5 w-3.5" />
-                    What Humans Still Decide
-                    <span className="rounded-full bg-white px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-700 ring-1 ring-emerald-200">
-                      {exp.human_decisions.length}
-                    </span>
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
+                    <UserCheck className="h-3.5 w-3.5 text-slate-500" />
+                    Human Decisions
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700">
                     {showHumanDecisions ? "Hide" : "Show"}

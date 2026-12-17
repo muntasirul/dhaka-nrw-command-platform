@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -7,7 +7,6 @@ import {
   MessageSquareText,
   Radio,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 import { formatUtcAndLocal } from "../api";
 import type {
@@ -69,6 +68,14 @@ const PATTERN_BADGE: Record<string, { label: string; cls: string }> = {
   },
 };
 
+const INTENT_LABEL: Record<string, string> = {
+  leak_burst: "Pipe Leak",
+  no_water: "No Water",
+  low_pressure: "Low Pressure",
+  waterlogging: "Waterlogging",
+  general: "General",
+};
+
 function MiniStackedBar({ item }: { item: PriorityItem }) {
   const w = item.weights ?? {};
   const r = item.roles ?? {};
@@ -78,10 +85,10 @@ function MiniStackedBar({ item }: { item: PriorityItem }) {
   const i = (w.impact_ranker ?? 0) * (r.impact_ranker?.score ?? 0) * 100;
 
   return (
-    <div className="mt-1 flex h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
+    <div className="mt-1.5 flex h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
       <div style={{ width: `${Math.min(100, t)}%` }} className="bg-sky-500" />
       <div style={{ width: `${Math.min(100, h)}%` }} className="bg-amber-500" />
-      <div style={{ width: `${Math.min(100, c)}%` }} className="bg-yellow-400" />
+      <div style={{ width: `${Math.min(100, c)}%` }} className="bg-violet-500" />
       <div style={{ width: `${Math.min(100, i)}%` }} className="bg-rose-500" />
     </div>
   );
@@ -99,8 +106,20 @@ export const CommandView: React.FC<Props> = ({
   onOpenCase,
   readOnly,
 }) => {
+  const [queueFilter, setQueueFilter] = useState<
+    "all" | "leak" | "review" | "normal"
+  >("all");
   const items = priorities?.items ?? [];
   const actionable = items.filter((i) => i.pattern !== "normal_monitoring").length;
+  const reviewCount = items.filter((i) => i.review_required).length;
+  const normalCount = items.filter((i) => i.pattern === "normal_monitoring").length;
+  const filteredItems = items.filter((i) => {
+    if (queueFilter === "leak") return i.pattern !== "normal_monitoring";
+    if (queueFilter === "review") return Boolean(i.review_required);
+    if (queueFilter === "normal") return i.pattern === "normal_monitoring";
+    return true;
+  });
+
   const totalLossMid = Math.round(
     items.reduce((acc, it) => {
       const band = it.roles?.impact_ranker?.features?.loss_band_kl_day;
@@ -108,160 +127,182 @@ export const CommandView: React.FC<Props> = ({
       return acc + (Number(band[0] ?? 0) + Number(band[1] ?? 0)) / 2;
     }, 0)
   );
-  const rawReports = clusters.reduce((acc, c) => acc + c.raw_count, 0);
   const totalFreeSlots = crews.reduce((acc, c) => acc + c.remaining_capacity, 0);
+  const availableCrews = crews.filter((c) => c.available_now);
+  const busyCrews = crews.filter((c) => !c.available_now && c.status === "busy");
+  const offShiftCount = crews.filter(
+    (c) => !c.available_now && c.status !== "busy"
+  ).length;
 
   return (
     <div className="space-y-4">
-      {/* 4 Crisp White KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-medium text-slate-500">
-            Actionable DMAs
+      {/* 4 Crisp White KPI Cards (Civic Daylight Pro) */}
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+            <span>Priority Areas</span>
+            <span className="text-[10.5px] font-semibold text-rose-600">
+              {actionable} active
+            </span>
           </div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
             {actionable}{" "}
-            <span className="text-xs font-normal text-slate-400">
-              / {items.length || 8}
+            <span className="font-sans text-xs font-normal text-slate-400">
+              / {items.length || 8} DMAs
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-medium text-slate-500">
-            Est. Suspected Loss
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+            <span>Est. Water Loss</span>
+            <span className="text-[10.5px] font-semibold text-rose-600">
+              {totalLossMid > 200 ? "High" : "Moderate"}
+            </span>
           </div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-rose-600">
+          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
             {totalLossMid}{" "}
-            <span className="text-xs font-normal text-slate-400">kL/day</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-medium text-slate-500">
-            Citizen Reports (72h)
-          </div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
-            {clusters.length}{" "}
-            <span className="text-xs font-normal text-slate-400">
-              clusters ({rawReports} raw)
+            <span className="font-sans text-xs font-normal text-slate-400">
+              kL/day
             </span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-medium text-emerald-700">
-            Shift Crew Capacity
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+            <span>Citizen Reports</span>
+            <span className="text-[10.5px] font-semibold text-sky-700">
+              Last 72h
+            </span>
           </div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">
+          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            {clusters.length}{" "}
+            <span className="font-sans text-xs font-normal text-slate-400">
+              active
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+            <span>Available Crews</span>
+            <span className="text-[10.5px] font-semibold text-emerald-700">
+              On Shift
+            </span>
+          </div>
+          <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
             {totalFreeSlots}{" "}
-            <span className="text-xs font-normal text-slate-400">jobs free</span>
+            <span className="font-sans text-xs font-normal text-slate-400">
+              ready
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Crew Shift Availability Strip */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-            <Users className="h-4 w-4 text-sky-600" />
-            Field Crew Shift Availability
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
-            <ShieldCheck className="h-3 w-3" />
-            Human-in-the-Loop Only · Manual Approval Required
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          {crews.map((c) => (
-            <div
+      {/* Compact Single-Row Field Shift Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-800">Field Shift:</span>
+          {availableCrews.map((c) => (
+            <span
               key={c.crew_id}
-              className={`rounded-lg border px-2.5 py-2 text-xs ${
-                c.available_now
-                  ? "border-emerald-200 bg-emerald-50/70"
-                  : c.status === "busy"
-                  ? "border-amber-200 bg-amber-50/50"
-                  : "border-slate-200 bg-slate-50 opacity-75"
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="font-mono font-bold text-slate-900">
-                  {c.crew_id}
-                </span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                    c.available_now
-                      ? "bg-emerald-100 text-emerald-800"
-                      : c.status === "busy"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-slate-200 text-slate-600"
-                  }`}
-                >
-                  {c.available_now
-                    ? "Available"
-                    : (c.status ?? "unknown").replace("_", " ")}
-                </span>
-              </div>
-              <div className="mt-0.5 truncate text-[11px] text-slate-600">
-                {c.crew_name}
-              </div>
-              <div className="mt-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-slate-500">
-                <span className="truncate">{c.crew_type}</span>
-                <span
-                  className={
-                    c.available_now ? "font-bold text-emerald-700" : "text-slate-400"
-                  }
-                >
-                  {c.remaining_capacity}/{c.max_jobs_per_shift} free
-                </span>
-              </div>
-            </div>
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              {c.crew_id} · {c.remaining_capacity}/{c.max_jobs_per_shift} free
+            </span>
           ))}
+          {busyCrews.map((c) => (
+            <span
+              key={c.crew_id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              {c.crew_id} · Busy
+            </span>
+          ))}
+          {offShiftCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+              Off Shift ({offShiftCount})
+            </span>
+          )}
         </div>
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          Manual Approval Only
+        </span>
       </div>
 
-      {/* Main Split: Clean Light SaaS Queue Table + Live Citizen Complaints (7 cols) + Persistent Inspector (5 cols) */}
+      {/* Main Split: Ranked Priority Queue + Live Citizen Feed (7 cols) + Sticky Inspector (5 cols) */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-7">
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Ranked DMA Priority Queue
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Click any row to inspect grounded evidence, 4-role matrix &amp; বাংলা সতর্কবার্তা
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 text-[10px] text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-sky-500" /> Temp
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-amber-500" /> Hydr
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-yellow-400" /> NLP
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-rose-500" /> Imp
-              </span>
+          <div className="space-y-2.5 border-b border-slate-200 px-4 py-3.5">
+            <h2 className="text-sm font-bold text-slate-900">
+              Ranked DMA Priority Queue
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setQueueFilter("all")}
+                className={`rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                  queueFilter === "all"
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                All DMAs ({items.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueFilter("leak")}
+                className={`rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                  queueFilter === "leak"
+                    ? "border-rose-300 bg-rose-50 text-rose-700"
+                    : "border-rose-200 bg-rose-50/50 text-rose-700 hover:bg-rose-50"
+                }`}
+              >
+                Leak + Reports ({actionable})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueFilter("review")}
+                className={`rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                  queueFilter === "review"
+                    ? "border-amber-300 bg-amber-50 text-amber-800"
+                    : "border-amber-200 bg-amber-50/50 text-amber-800 hover:bg-amber-50"
+                }`}
+              >
+                Review Req ({reviewCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueFilter("normal")}
+                className={`rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                  queueFilter === "normal"
+                    ? "border-slate-300 bg-slate-100 text-slate-800"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                Normal ({normalCount})
+              </button>
             </div>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5">Rank &amp; DMA</th>
-                  <th className="px-3 py-2.5">Pattern &amp; Flags</th>
+                  <th className="px-3 py-2.5">Status</th>
                   <th className="px-3 py-2.5 text-right">Score</th>
                   <th className="px-3 py-2.5 text-right">Conf</th>
                   <th className="px-4 py-2.5">Crew</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {items.map((item) => {
+                {filteredItems.map((item) => {
                   const badge =
                     PATTERN_BADGE[item.pattern] ?? PATTERN_BADGE.normal_monitoring;
                   const selected = selectedDmaId === item.dma_id;
@@ -372,29 +413,23 @@ export const CommandView: React.FC<Props> = ({
           </div>
           </div>
 
-          {/* Live Citizen Complaints Feed (Directly Visible on Controller Panel) */}
+          {/* Recent Citizen Reports Feed */}
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-emerald-50/60 px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <MessageSquareText className="h-4 w-4 text-emerald-600" />
-                <div>
-                  <h2 className="text-xs font-bold text-slate-900">
-                    Live Citizen Complaints Feed (SQLite DB)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Real-time submissions from User Portal &amp; citizen channels
-                  </p>
-                </div>
+                <MessageSquareText className="h-4 w-4 text-emerald-700" />
+                <h2 className="text-xs font-bold text-emerald-900">
+                  Recent Citizen Reports
+                </h2>
               </div>
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                {recentReports.filter((r) => r.source === "user_portal").length}{" "}
-                User Portal · {recentReports.length} Total
+              <span className="rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-800">
+                {recentReports.length} total
               </span>
             </div>
 
             {recentReports.length === 0 ? (
               <div className="p-4 text-center text-xs text-slate-500">
-                No citizen complaints recorded yet.
+                No citizen reports yet.
               </div>
             ) : (
               <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
@@ -405,7 +440,7 @@ export const CommandView: React.FC<Props> = ({
                     <div
                       key={r.report_id}
                       className={`px-4 py-2.5 text-xs transition hover:bg-slate-50 ${
-                        isPortal ? "bg-emerald-50/35" : ""
+                        isPortal ? "bg-yellow-50/40" : ""
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -414,19 +449,16 @@ export const CommandView: React.FC<Props> = ({
                             {r.report_id}
                           </span>
                           {isPortal && (
-                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-800">
-                              User Portal{r.submitted_by ? ` · ${r.submitted_by}` : ""}
+                            <span className="rounded-full border border-yellow-300 bg-yellow-100 px-2 py-0.5 text-[10px] font-semibold text-yellow-900">
+                              {r.submitted_by || "Citizen Portal"}
                             </span>
                           )}
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-slate-600">
-                            {r.channel}
-                          </span>
                           {r.intents.map((intent) => (
                             <span
                               key={intent}
-                              className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-sky-700 ring-1 ring-sky-200"
+                              className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200"
                             >
-                              {intent}
+                              {INTENT_LABEL[intent] ?? intent}
                             </span>
                           ))}
                         </div>
